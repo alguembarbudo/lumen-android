@@ -36,3 +36,31 @@
 ## Cautela
 
 IDs de datapoint, escalas, modo de cor e comportamento do dispositivo variam por produto e firmware. Não assumir DP 1/2/3/4/5 sem observar o status e confirmar por evidência. A falha de pareamento no Elgin Smart é um problema separado da validação do protocolo LAN do Lumen.
+
+## Hipótese de provisionamento BLE + Wi-Fi
+
+Há evidência pública específica para Smart Color, mas ainda não para a revisão exata em mãos:
+
+- Em uma resposta pública de atendimento a um caso de “Elgin Smart Color não conecta”, a Elgin orientou selecionar no Smart Life **Iluminação → Fonte de luz BLE+Wi-Fi**, deixar o Bluetooth do celular ligado, aproximar a lâmpada do roteador e, quando necessário, alternar o interruptor cinco vezes em intervalos de aproximadamente dois segundos para restaurar a piscagem de pareamento. A resposta informou posteriormente que a cliente conseguiu conectar. É um relato de suporte para aquele caso, não uma garantia universal: https://www.reclameaqui.com.br/elgin/lampada-elgin-smart-color-nao-conecta_bzmWV6fIQmlFIdwm/
+- O artigo da própria Elgin recomenda Wi-Fi 2,4 GHz e celular/lâmpada na mesma rede para a configuração de lâmpadas inteligentes; também ressalta que o procedimento de reset varia por fabricante: https://blog.elgin.com.br/iluminacao/lampada-inteligente-tudo-o-que-voce-quer-saber/
+
+### Implementação comunitária investigada
+
+[Tuya Cloudless](https://github.com/11z4t/tuya-cloudless) (MIT) implementa uma trilha experimental para dispositivos Tuya Wi-Fi + BLE:
+- descobre o serviço BLE de provisionamento (UUID `0000fd50-0000-1000-8000-00805f9b34fb`);
+- faz handshake BLE, deriva uma chave de sessão e envia SSID/senha + URL de ativação local;
+- hospeda um endpoint HTTP local que responde à ativação do dispositivo com uma Local Key aleatória, sem enviar a ativação à nuvem Tuya;
+- recebe o identificador e o endereço IP do dispositivo para iniciar controle LAN.
+
+O repositório inclui testes e um guia de teste físico, mas declara limitações de firmware BLE antigo. Não há evidência de que a unidade Elgin deste projeto anuncie esse UUID ou implemente exatamente o protocolo BLE v4. A orientação de suporte “BLE+Wi-Fi” torna a investigação plausível; não comprova equivalência de protocolo.
+
+### Limite entre pareamento e controle local
+
+A documentação oficial Tuya descreve o EZ/SmartConfig com credenciais e token de pareamento obtido pelo SDK; o modo AP padrão também participa de um fluxo de ativação. O recurso oficial PlugPlay via BLE ainda exige que o produto tenha a função habilitada e usa o app como proxy para ativação na nuvem. A ativação AP sem internet existe em firmware/categorias específicos (TuyaOS 3.6.0+ e AP com nome no formato `SmartLife-xxxx`), não é uma capacidade universal.
+
+Referências:
+- Tuya EZ: https://developer.tuya.com/en/docs/app-development/harmony_activator_ez?id=Kf5dtqfry5jie
+- Tuya BLE PlugPlay: https://developer.tuya.com/en/docs/iot-device-dev/TuyaOS-iot_abi_device_active_plug_play?id=Kc67t84um835t
+- Tuya AP activation without internet: https://developer.tuya.com/en/docs/iot-device-dev/TuyaOS-iot_abi_device_active_AP?id=Kc67tav8dr57j
+
+**Direção para Lumen:** primeiro implementar apenas descoberta e leitura dos serviços BLE, sem enviar SSID, senha nem comandos de provisionamento. Só depois de confirmar o serviço e a versão compatível na lâmpada será implementado o fluxo BLE + servidor HTTP local. Se o firmware não aceitar URL de ativação local, a alternativa será manter a configuração inicial autorizada separada do controle cotidiano LAN, sem fingir que existe pareamento 100% offline.
