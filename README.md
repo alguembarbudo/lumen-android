@@ -5,10 +5,13 @@ App Android minimalista para controlar lâmpadas Wi-Fi RGB compatíveis com Tuya
 ## Estado atual — 0.2.0 (em desenvolvimento)
 
 - Projeto Kotlin + Jetpack Compose, Android SDK 35 / JDK 17.
-- Cliente experimental Tuya LAN 3.5: handshake, consulta de status e validação de frames AES-GCM.\n- Teste de integração TCP loopback com um dispositivo Tuya 3.5 simulado.\n- Descoberta BLE passiva do serviço Tuya de provisionamento; não conecta nem envia credenciais.
+- Cliente experimental Tuya LAN 3.5: handshake, consulta de status e validação de frames AES-GCM.
+- Teste de integração TCP loopback com um dispositivo Tuya 3.5 simulado.
+- Descoberta BLE passiva do serviço Tuya de provisionamento; não conecta nem envia credenciais.
+- Codec BLE v4 separado para frame, CRC, fragmentação, handshake e cifragem de payload sintético, coberto por testes JVM. Ainda não há conexão GATT nem envio de dados.
 - Perfil do dispositivo salvo localmente, cifrado com AES-GCM e chave mantida pelo Android Keystore.
-- Testes JVM para vetor AES-GCM, derivação da chave de sessão, framing, tag adulterada e leitura TCP fragmentada.
-- CI executa testes JVM e compila o APK debug.
+- Testes JVM para criptografia, derivação de sessão, framing, integridade e comunicação simulada.
+- CI executa testes JVM, compila o APK debug e publica um artefato.
 - Ainda não há comandos de ligar/desligar, brilho, RGB ou temperatura: os datapoints reais do firmware precisam ser identificados antes de habilitar controles.
 - Provisionamento BLE/EZ/AP sem Elgin Smart ainda não implementado; a busca BLE passiva é apenas uma verificação inicial.
 - Compatibilidade com a lâmpada Elgin física ainda não validada.
@@ -34,7 +37,8 @@ gradle --no-daemon :app:assembleDebug
 ## Documentação
 
 - [Compatibilidade Elgin / Tuya](docs/ELGIN_COMPATIBILITY.md)
-- [Protocolo Tuya 3.5](docs/TUYA_35_PROTOCOL.md)\n- [Protocolo de provisionamento BLE](docs/TUYA_BLE_PROTOCOL.md)
+- [Protocolo Tuya LAN 3.5](docs/TUYA_35_PROTOCOL.md)
+- [Protocolo de provisionamento BLE](docs/TUYA_BLE_PROTOCOL.md)
 - [Segurança](docs/SECURITY.md)
 - [Dev log](docs/DEVLOG.md)
 - [Avisos de terceiros](THIRD_PARTY_NOTICES.md)
