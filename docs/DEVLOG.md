@@ -37,3 +37,9 @@ Executar testes CI, revisar qualquer falha de compilação/testes e só então p
 - Etapa `Build debug APK`: sucesso.
 - O workflow foi atualizado para publicar `app-debug.apk` como artefato `lumen-debug-apk`, com retenção de 14 dias. Nova execução #26 (`52267999073`) disparada após essa alteração.
 - Resultado ainda não equivale a teste na lâmpada: compatibilidade de hardware, firmware, Local Key e DPS reais seguem pendentes.
+
+### Teste de integração em loopback
+
+- Adicionado servidor Tuya 3.5 simulado em TCP loopback para exercitar o fluxo completo START → RESP → FINISH → DP_QUERY_NEW.
+- A simulação usa credenciais e DPS sintéticos; não acessa a rede doméstica nem a lâmpada real.
+- A nova suíte foi disparada na CI após essa alteração.
