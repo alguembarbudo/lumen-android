@@ -14,3 +14,10 @@ If future commits copy or adapt TinyTuya source code, preserve its copyright and
 ## Product affiliation
 
 No Elgin or Tuya SDK is bundled. Lumen is an independent community project and is not affiliated with Elgin or Tuya.
+
+## Tuya Cloudless
+
+Research reference for Tuya BLE Wi-Fi provisioning frame structure and local activation approach:
+https://github.com/11z4t/tuya-cloudless (MIT License, copyright 2026 4recon).
+
+Lumen currently contains an independent Kotlin implementation of the observed wire format; no Tuya Cloudless source files or binaries are bundled. If future commits copy or adapt source code from that repository, retain its MIT copyright and license notice in the relevant distribution materials.
