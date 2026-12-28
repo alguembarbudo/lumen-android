@@ -6,7 +6,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.Collections
 import javax.crypto.Cipher
 import javax.crypto.spec.SecretKeySpec
 
