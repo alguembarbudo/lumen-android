@@ -54,3 +54,12 @@ Executar testes CI, revisar qualquer falha de compilação/testes e só então p
 - A compatibilidade do serviço/protocolo BLE com a unidade física permanece pendente.
 - GitHub Actions run #32 (`52268175283`) aprovou os testes, build e upload de um artefato de APK antes da inclusão do scanner.
 - Nova CI #44 (`52268720196`) verifica a versão com scanner BLE.
+
+## 2026-12-28 — Codec BLE v4 (sem transporte)
+
+- Portado de forma independente para Kotlin o framing BLE v4 investigado em Tuya Cloudless: header 55AA, CRC16-MODBUS, chunking de 20 bytes e remontagem.
+- Implementada derivação XOR dos nonces e cifra AES-128-ECB/PKCS7 para payload de provisionamento.
+- Codec ainda não está ligado ao scanner GATT nem envia dados de rede; não há provisionamento ativo na UI.
+- Testes JVM para CRC, framing, CRC corrompido, fragmentos, XOR de nonces, handshake e payload criptografado sintético.
+- Registrada documentação separada para BLE, distinguindo esse protocolo do controle Tuya LAN 3.5.
+- A pesquisa continua condicionada à confirmação do serviço FD50 e do firmware da lâmpada real.
