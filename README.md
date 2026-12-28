@@ -5,12 +5,12 @@ App Android minimalista para controlar lâmpadas Wi-Fi RGB compatíveis com Tuya
 ## Estado atual — 0.2.0 (em desenvolvimento)
 
 - Projeto Kotlin + Jetpack Compose, Android SDK 35 / JDK 17.
-- Cliente experimental Tuya LAN 3.5: handshake, consulta de status e validação de frames AES-GCM.
+- Cliente experimental Tuya LAN 3.5: handshake, consulta de status e validação de frames AES-GCM.\n- Teste de integração TCP loopback com um dispositivo Tuya 3.5 simulado.\n- Descoberta BLE passiva do serviço Tuya de provisionamento; não conecta nem envia credenciais.
 - Perfil do dispositivo salvo localmente, cifrado com AES-GCM e chave mantida pelo Android Keystore.
 - Testes JVM para vetor AES-GCM, derivação da chave de sessão, framing, tag adulterada e leitura TCP fragmentada.
 - CI executa testes JVM e compila o APK debug.
 - Ainda não há comandos de ligar/desligar, brilho, RGB ou temperatura: os datapoints reais do firmware precisam ser identificados antes de habilitar controles.
-- Provisionamento EZ/BLE/AP sem Elgin Smart ainda não implementado.
+- Provisionamento BLE/EZ/AP sem Elgin Smart ainda não implementado; a busca BLE passiva é apenas uma verificação inicial.
 - Compatibilidade com a lâmpada Elgin física ainda não validada.
 
 ## Build
