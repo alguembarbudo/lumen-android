@@ -43,3 +43,14 @@ Executar testes CI, revisar qualquer falha de compilação/testes e só então p
 - Adicionado servidor Tuya 3.5 simulado em TCP loopback para exercitar o fluxo completo START → RESP → FINISH → DP_QUERY_NEW.
 - A simulação usa credenciais e DPS sintéticos; não acessa a rede doméstica nem a lâmpada real.
 - A nova suíte foi disparada na CI após essa alteração.
+
+## 2026-12-28 — Descoberta BLE passiva
+
+- Investigada a possibilidade BLE+Wi-Fi da Elgin Smart Color e a implementação comunitária Tuya Cloudless (MIT).
+- Adicionado scanner Android para anúncios do serviço BLE Tuya `0000fd50-0000-1000-8000-00805f9b34fb`.
+- Incluídas permissões Bluetooth corretas por versão do Android.
+- A busca dura 10 segundos e é somente leitura: não conecta por GATT, não troca senha Wi-Fi, não reseta e não configura o dispositivo.
+- A interface mostra nome, RSSI e resultado da descoberta.
+- A compatibilidade do serviço/protocolo BLE com a unidade física permanece pendente.
+- GitHub Actions run #32 (`52268175283`) aprovou os testes, build e upload de um artefato de APK antes da inclusão do scanner.
+- Nova CI #44 (`52268720196`) verifica a versão com scanner BLE.
