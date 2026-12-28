@@ -9,13 +9,15 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelUuid
-import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
 data class TuyaBleDevice(
     val address: String,
     val name: String?,
-    val rssi: Int
+    val rssi: Int,
+    val fd50Advertised: Boolean,
+    val tuyaManufacturerData: Boolean,
+    val serviceUuids: List<String>
 )
 
 class TuyaBleScanHandle internal constructor(
@@ -25,16 +27,14 @@ class TuyaBleScanHandle internal constructor(
 }
 
 /**
- * Passive-only discovery for Tuya's FD50 BLE service. Finding this service
- * does not, by itself, prove that a device supports Wi-Fi provisioning.
- *
- * This scanner does not connect, pair, or transmit Wi-Fi credentials. A match
- * only proves that an advertisement exposes the expected service UUID; it
- * does not prove the device supports the full provisioning protocol.
+ * Passive BLE diagnostic scan. It records all visible advertisements, then
+ * marks FD50 service UUID and Tuya company-ID (0x07D0) evidence separately.
+ * It never connects, pairs, or sends Wi-Fi credentials.
  */
 object TuyaBleDiscovery {
     const val SERVICE_UUID_TEXT = "0000fd50-0000-1000-8000-00805f9b34fb"
     private val serviceUuid = ParcelUuid.fromString(SERVICE_UUID_TEXT)
+    private const val TUYA_COMPANY_ID = 0x07D0
 
     fun start(
         context: Context,
@@ -69,17 +69,19 @@ object TuyaBleDiscovery {
             try {
                 scanner.stopScan(callback)
             } catch (_: SecurityException) {
-                // Permission may have been revoked while the scan was active.
             } catch (_: IllegalStateException) {
-                // Bluetooth service may have shut down during the scan.
             }
-            if (notifyCompletion) onCompleted(devices.values.toList())
+            if (notifyCompletion) onCompleted(devices.values.sortedByDescending { it.rssi })
         }
 
         callback = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
-                val advertisedServices = result.scanRecord?.serviceUuids.orEmpty()
-                if (serviceUuid !in advertisedServices) return
+                val record = result.scanRecord ?: return
+                val advertisedServices = record.serviceUuids.orEmpty()
+                val serviceData = record.serviceData.orEmpty()
+                val fd50InServiceData = serviceData.keys.any { it.uuid == serviceUuid.uuid }
+                val fd50Advertised = serviceUuid in advertisedServices || fd50InServiceData
+                val tuyaManufacturerData = record.manufacturerSpecificData.indexOfKey(TUYA_COMPANY_ID) >= 0
 
                 val address = try {
                     result.device.address
@@ -87,17 +89,20 @@ object TuyaBleDiscovery {
                     return
                 }
                 val name = try {
-                    result.scanRecord?.deviceName ?: result.device.name
+                    record.deviceName ?: result.device.name
                 } catch (_: SecurityException) {
-                    result.scanRecord?.deviceName
+                    record.deviceName
                 }
 
                 devices[address] = TuyaBleDevice(
                     address = address,
                     name = name,
-                    rssi = result.rssi
+                    rssi = result.rssi,
+                    fd50Advertised = fd50Advertised,
+                    tuyaManufacturerData = tuyaManufacturerData,
+                    serviceUuids = advertisedServices.map { it.uuid.toString() }
                 )
-                onDevicesUpdated(devices.values.toList())
+                onDevicesUpdated(devices.values.sortedByDescending { it.rssi })
             }
 
             override fun onBatchScanResults(results: MutableList<ScanResult>) {
