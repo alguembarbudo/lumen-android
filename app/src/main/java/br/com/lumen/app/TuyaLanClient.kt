@@ -170,7 +170,7 @@ internal object Tuya35Protocol {
         val header = ByteBuffer.allocate(HEADER_SIZE)
             .order(ByteOrder.BIG_ENDIAN)
             .putInt(PREFIX)
-            .putShort(0)
+            .putShort(0.toShort())
             .putInt(sequence.toInt())
             .putInt(command)
             .putInt(encryptedLength)
