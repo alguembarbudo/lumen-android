@@ -72,9 +72,9 @@ private fun LumenScreen() {
                     bleScanning = false
                     scanHandle = null
                     bleStatus = if (found.isEmpty()) {
-                        "Nenhum dispositivo anunciou o serviço Tuya BLE esperado (FD50)."
+                        "Nenhum dispositivo anunciou o serviço Tuya FD50 durante a busca."
                     } else {
-                        "Encontrado(s) ${found.size} dispositivo(s) com anúncio Tuya BLE. Ainda falta validar o protocolo."
+                        "Encontrado(s) ${found.size} dispositivo(s) anunciando FD50. Ainda falta validar GATT e a variante de firmware."
                     }
                 },
                 onError = { message ->
@@ -140,9 +140,9 @@ private fun LumenScreen() {
             )
 
             HorizontalDivider()
-            Text("Descoberta BLE experimental", style = MaterialTheme.typography.titleMedium)
+            Text("Descoberta do serviço BLE Tuya", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Primeiro verificamos se a lâmpada anuncia o serviço BLE de provisionamento Tuya. Esta busca é passiva: não conecta, não altera a lâmpada e não envia a senha do Wi-Fi.",
+                "A busca procura anúncios com o serviço Tuya FD50. Isso ainda não comprova suporte ao protocolo Wi-Fi/BLE de provisionamento. É uma detecção passiva: não conecta, não altera a lâmpada e não envia a senha do Wi-Fi.",
                 style = MaterialTheme.typography.bodySmall
             )
             Button(
@@ -159,12 +159,12 @@ private fun LumenScreen() {
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(if (bleScanning) "Procurando…" else "Procurar lâmpadas Tuya BLE (10 s)")
+                Text(if (bleScanning) "Procurando…" else "Procurar serviço Tuya FD50 (10 s)")
             }
             Text(bleStatus, style = MaterialTheme.typography.bodyMedium)
             bleDevices.forEach { device ->
                 Text(
-                    "${device.name ?: "Dispositivo Tuya BLE"} • RSSI ${device.rssi} dBm",
+                    "${device.name ?: "Dispositivo BLE"} • RSSI ${device.rssi} dBm",
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -262,7 +262,7 @@ private fun LumenScreen() {
                 style = MaterialTheme.typography.labelLarge
             )
             Text(
-                "Provisionamento completo BLE/EZ/AP ainda não está habilitado. A detecção BLE não configura nem reseta a lâmpada.",
+                "Provisionamento BLE/EZ/AP ainda não está habilitado. Detectar FD50 não confirma compatibilidade nem configura ou reseta a lâmpada.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error
             )
