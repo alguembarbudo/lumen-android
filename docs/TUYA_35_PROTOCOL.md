@@ -33,7 +33,7 @@ Os testes JVM cobrem:
 - layout, comprimento e round-trip do frame 6699;
 - omissão/inclusão do cabeçalho de versão conforme o comando;
 - rejeição de tag GCM adulterada;
-- leitura de frame com TCP entregando blocos pequenos.
+- leitura de frame com TCP entregando blocos pequenos;\n- teste de integração sobre TCP loopback contra um dispositivo Tuya 3.5 simulado, cobrindo START, RESP, FINISH e DP_QUERY_NEW.
 
 Esses testes verificam a implementação criptográfica e de framing isoladamente. Eles não simulam todas as peculiaridades de firmware Tuya nem substituem um teste contra o dispositivo físico.
 
