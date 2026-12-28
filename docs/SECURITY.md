@@ -23,3 +23,9 @@ Referência: [Android Developers — Permissão de rede local](https://developer
 - Usar dados sintéticos nos testes automatizados.
 - Registrar apenas IDs/valores DPS não sensíveis quando houver consentimento e necessidade técnica.
 - Não habilitar comandos de escrita até identificar o mapa de datapoints e validar o perfil de dispositivo.
+
+## Ativação do Bluetooth para descoberta
+
+O scanner não tenta ligar o rádio silenciosamente. Quando o usuário toca em procurar e o Bluetooth está desligado, o app usa o fluxo de consentimento de sistema `BluetoothAdapter.ACTION_REQUEST_ENABLE`. A permissão `BLUETOOTH_CONNECT` é solicitada em Android 12+ antes de abrir esse diálogo. O scan começa somente depois que o sistema confirma que o adaptador está ativo.
+
+Referência: https://developer.android.com/reference/android/bluetooth/BluetoothAdapter#ACTION_REQUEST_ENABLE
