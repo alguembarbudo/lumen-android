@@ -64,20 +64,20 @@ private fun LumenScreen() {
         if (bleScanning) return
         bleDevices = emptyList()
         bleScanning = true
-        bleStatus = "Bluetooth ativo. Procurando anúncios BLE por 10 segundos…"
+        bleStatus = "Bluetooth ativo. Capturando anúncios BLE próximos por 15 segundos…"
         scanHandle = try {
             TuyaBleDiscovery.start(
                 context = context,
-                durationMillis = 10_000,
+                durationMillis = 15_000,
                 onDevicesUpdated = { found -> bleDevices = found },
                 onCompleted = { found ->
                     bleDevices = found
                     bleScanning = false
                     scanHandle = null
                     bleStatus = if (found.isEmpty()) {
-                        "Busca concluída: nenhum anúncio com o serviço Tuya FD50 foi encontrado. A lâmpada pode não estar anunciando BLE neste estado."
+                        "Busca concluída: nenhum dispositivo BLE visível. Confira se a lâmpada está ligada e em modo de pareamento; se estiver, vamos investigar o anúncio/rádio dela."
                     } else {
-                        "Busca concluída: ${found.size} dispositivo(s) anunciaram FD50. Isso ainda não confirma suporte ao provisionamento."
+                        "Busca concluída: ${found.size} dispositivo(s) BLE encontrados. FD50: ${found.count { it.fd50Advertised }}; fabricante Tuya 0x07D0: ${found.count { it.tuyaManufacturerData }}. Ainda não confirma provisionamento."
                     }
                 },
                 onError = { message ->
@@ -202,7 +202,7 @@ private fun LumenScreen() {
             HorizontalDivider()
             Text("Descoberta do serviço BLE Tuya", style = MaterialTheme.typography.titleMedium)
             Text(
-                "A busca procura anúncios com o serviço Tuya FD50. Isso ainda não comprova suporte ao protocolo Wi-Fi/BLE de provisionamento. A busca é passiva: não conecta, não altera a lâmpada e não envia a senha do Wi-Fi.",
+                "A busca passiva agora lista todos os anúncios BLE próximos e destaca evidências FD50 ou fabricante Tuya (0x07D0). Isso ajuda a identificar variantes que não anunciam FD50 como UUID de serviço. Não conecta, não altera a lâmpada e não envia a senha do Wi-Fi.",
                 style = MaterialTheme.typography.bodySmall
             )
             Button(
@@ -210,12 +210,12 @@ private fun LumenScreen() {
                 onClick = { prepareBleScan() },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(if (bleScanning) "Procurando…" else "Procurar serviço Tuya FD50 (10 s)")
+                Text(if (bleScanning) "Procurando dispositivos BLE…" else "Buscar dispositivos BLE próximos (15 s)")
             }
             Text(bleStatus, style = MaterialTheme.typography.bodyMedium)
             bleDevices.forEach { device ->
                 Text(
-                    "${device.name ?: "Dispositivo BLE"} • RSSI ${device.rssi} dBm",
+                    "${device.name ?: "Dispositivo BLE sem nome"} • ${if (device.fd50Advertised) "FD50" else if (device.tuyaManufacturerData) "Tuya 0x07D0" else "BLE genérico"} • RSSI ${device.rssi} dBm",
                     style = MaterialTheme.typography.bodySmall
                 )
             }
