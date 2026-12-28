@@ -29,3 +29,11 @@
 
 ### Próxima etapa
 Executar testes CI, revisar qualquer falha de compilação/testes e só então preparar um APK para teste físico. A validação com a lâmpada deve começar por leitura de status, sem enviar comandos de alteração.
+
+## Atualização de CI — 2026-12-28
+
+- GitHub Actions run #13 (`52267620365`) concluído com sucesso.
+- Etapa `Run JVM unit tests`: sucesso.
+- Etapa `Build debug APK`: sucesso.
+- O workflow foi atualizado para publicar `app-debug.apk` como artefato `lumen-debug-apk`, com retenção de 14 dias. Nova execução #26 (`52267999073`) disparada após essa alteração.
+- Resultado ainda não equivale a teste na lâmpada: compatibilidade de hardware, firmware, Local Key e DPS reais seguem pendentes.
