@@ -63,3 +63,10 @@ Executar testes CI, revisar qualquer falha de compilação/testes e só então p
 - Testes JVM para CRC, framing, CRC corrompido, fragmentos, XOR de nonces, handshake e payload criptografado sintético.
 - Registrada documentação separada para BLE, distinguindo esse protocolo do controle Tuya LAN 3.5.
 - A pesquisa continua condicionada à confirmação do serviço FD50 e do firmware da lâmpada real.
+
+## 2026-12-28 — Limite documental do BLE FD50
+
+- Conferida a documentação oficial Tuya: o serviço BLE proprietário FD50 e as características de GATT são documentados pelo fabricante.
+- A documentação oficial confirma a família do serviço/transportes GATT, mas não confirma o payload específico de Wi-Fi + URL de ativação implementado pelo projeto comunitário Tuya Cloudless.
+- Ajustada a UI para falar em “descoberta FD50”, não em “compatibilidade de provisionamento”.
+- O scanner continua passivo; só anúncios do FD50 são considerados na versão atual. A presença do serviço não é prova de pareamento offline.
