@@ -34,7 +34,7 @@ gradle --no-daemon :app:assembleDebug
 ## Documentação
 
 - [Compatibilidade Elgin / Tuya](docs/ELGIN_COMPATIBILITY.md)
-- [Protocolo Tuya 3.5](docs/TUYA_35_PROTOCOL.md)
+- [Protocolo Tuya 3.5](docs/TUYA_35_PROTOCOL.md)\n- [Protocolo de provisionamento BLE](docs/TUYA_BLE_PROTOCOL.md)
 - [Segurança](docs/SECURITY.md)
 - [Dev log](docs/DEVLOG.md)
 - [Avisos de terceiros](THIRD_PARTY_NOTICES.md)
