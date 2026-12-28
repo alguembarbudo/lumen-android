@@ -71,7 +71,7 @@ internal object TuyaBleProtocol {
 
     fun decodeFrame(encoded: ByteArray): Frame {
         require(encoded.size >= HEADER_SIZE + CRC_SIZE) { "Frame BLE incompleto." }
-        require(encoded[0].toInt() and 0xFF == MAGIC_0 && encoded[1].toInt() and 0xFF == MAGIC_1) {
+        require((encoded[0].toInt() and 0xFF) == MAGIC_0 && (encoded[1].toInt() and 0xFF) == MAGIC_1) {
             "Magic BLE inválido."
         }
 
