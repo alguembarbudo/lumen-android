@@ -64,3 +64,11 @@ Referências:
 - Tuya AP activation without internet: https://developer.tuya.com/en/docs/iot-device-dev/TuyaOS-iot_abi_device_active_AP?id=Kc67tav8dr57j
 
 **Direção para Lumen:** primeiro implementar apenas descoberta e leitura dos serviços BLE, sem enviar SSID, senha nem comandos de provisionamento. Só depois de confirmar o serviço e a versão compatível na lâmpada será implementado o fluxo BLE + servidor HTTP local. Se o firmware não aceitar URL de ativação local, a alternativa será manter a configuração inicial autorizada separada do controle cotidiano LAN, sem fingir que existe pareamento 100% offline.
+
+## Referência oficial do serviço BLE
+
+A documentação Tuya confirma que o serviço proprietário de Bluetooth usa UUID `0xFD50`, com características próprias para escrita e notificação. Isso valida FD50 como alvo de descoberta, mas não prova que o firmware da Elgin use o fluxo BLE Wi-Fi + URL de ativação descrito no projeto comunitário Tuya Cloudless. A etapa atual do Lumen foi deliberadamente limitada à descoberta passiva.
+
+Fontes:
+- https://developer.tuya.com/en/docs/iot-device-dev/bluetooth_software_map_bt_bonding?id=Kcmeabmo402en
+- https://developer.tuya.com/en/docs/iot-device-dev/Porting-Guide-BLE?id=Kam0xjtz4n6e0
