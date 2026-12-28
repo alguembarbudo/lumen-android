@@ -78,3 +78,25 @@ Executar testes CI, revisar qualquer falha de compilação/testes e só então p
 - Artefato #65: [Actions run 52269338163](https://github.com/alguembarbudo/lumen-android/actions/runs/52269338163), retenção até 11/01/2027.
 - CI #72 valida a revisão de textos/documentação que explicita que FD50 detectado não garante compatibilidade com provisionamento Wi-Fi/BLE.
 - Nenhum teste foi executado na lâmpada física.
+
+## 2026-12-28 — Correção do fluxo BLE no Android 0.3.0
+
+### Diagnóstico do teste físico inicial
+- A tela enviada mostrava a mensagem exata `Ative o Bluetooth para procurar a lâmpada.`
+- Essa mensagem era lançada por `check(adapter.isEnabled)` antes de `BluetoothLeScanner.startScan()`; portanto, aquela tentativa não realizou uma busca BLE nem concluiu que a lâmpada estava ausente.
+- A versão instalada aparenta ser a interface anterior à revisão que renomeou a busca para “serviço Tuya FD50”. A versão do app foi incrementada para permitir atualização direta.
+
+### Correção
+- Ao tocar em procurar, Lumen solicita as permissões Bluetooth necessárias.
+- Se Bluetooth estiver desligado, abre o diálogo de sistema `BluetoothAdapter.ACTION_REQUEST_ENABLE`; após a ativação autorizada, inicia automaticamente a busca por 10 segundos.
+- Se o usuário negar a ativação ou permissões, a mensagem passa a explicar exatamente o que faltou.
+- Resultado vazio distingue uma busca realmente concluída de Bluetooth desligado ou erro de permissão.
+- Versão Android elevada para 0.3.0 (versionCode 2).
+
+### Referências
+- Android BluetoothAdapter `ACTION_REQUEST_ENABLE`: https://developer.android.com/reference/android/bluetooth/BluetoothAdapter#ACTION_REQUEST_ENABLE
+- Tuya BLE advertising: https://developer.tuya.com/en/docs/iot-device-dev/Porting-Guide-BLE?id=Kam0xjtz4n6e0
+
+### Pendência
+- A nova build precisa passar no CI.
+- Ainda não há leitura de anúncios nem teste GATT realizado com a lâmpada física.
