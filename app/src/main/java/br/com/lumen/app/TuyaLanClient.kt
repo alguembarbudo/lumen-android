@@ -4,9 +4,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.security.MessageDigest
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -14,66 +16,279 @@ import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
-/** Minimal Tuya 3.5 TCP client. Adapted from protocol research/TinyTuya; see THIRD_PARTY_NOTICES. */
+/**
+ * Tuya LAN protocol 3.5 status client.
+ * Wire-format behavior is cross-checked against TinyTuya's protocol reference.
+ * This client deliberately supports status reads only until the target bulb's
+ * datapoint schema has been observed and confirmed.
+ */
 class TuyaLanClient(private val deviceId: String, localKey: String) {
     private val key = localKey.toByteArray(Charsets.ISO_8859_1)
-    private var sequence = 1
+
+    init {
+        require(deviceId.isNotBlank()) { "Informe o Device ID." }
+        require(localKey.length == 16 && key.size == 16) {
+            "A Local Key Tuya deve ter 16 caracteres."
+        }
+    }
 
     suspend fun status(ip: String): String = withContext(Dispatchers.IO) {
+        require(ip.isNotBlank()) { "Informe o IP da lâmpada." }
+
         Socket().use { socket ->
-            socket.connect(InetSocketAddress(ip, 6668), 4000)
-            socket.soTimeout = 5000
+            socket.tcpNoDelay = true
+            socket.connect(InetSocketAddress(ip.trim(), PORT), CONNECT_TIMEOUT_MS)
+            socket.soTimeout = READ_TIMEOUT_MS
+
             val input = socket.getInputStream()
             val output = socket.getOutputStream()
-            val localNonce = ByteArray(16).also { SecureRandom().nextBytes(it) }
-            output.write(frame(key, sequence++, 3, localNonce)); output.flush()
-            val reply = readFrame(input, key)
-            require(reply.cmd == 4 && reply.payload.size >= 48) { "Resposta de negociação inválida (cmd ${reply.cmd})" }
-            val remoteNonce = reply.payload.copyOfRange(0, 16)
-            require(hmac(key, localNonce).contentEquals(reply.payload.copyOfRange(16, 48))) { "Local Key rejeitada" }
-            output.write(frame(key, sequence++, 5, hmac(key, remoteNonce))); output.flush()
-            val sessionKey = encrypt(key, localNonce.copyOfRange(0,12), xor(localNonce, remoteNonce), null).copyOfRange(12,28)
-            output.write(frame(sessionKey, sequence++, 0x10, "{}".toByteArray())); output.flush()
-            val result = readFrame(input, sessionKey)
-            val text = stripV35(result.payload).toString(Charsets.UTF_8).trim()
-            val json = JSONObject(text)
-            val dps = json.optJSONObject("dps") ?: json.optJSONObject("data")?.optJSONObject("dps")
-            require(dps != null) { "Resposta recebida, mas sem datapoints: $text" }
+            var sequence = 1L
+
+            val clientNonce = ByteArray(16).also { SecureRandom().nextBytes(it) }
+            output.write(Tuya35Protocol.encodeFrame(key, sequence++, CMD_SESS_KEY_NEG_START, clientNonce))
+            output.flush()
+
+            val negotiation = Tuya35Protocol.readFrame(input, key)
+            require(negotiation.command == CMD_SESS_KEY_NEG_RESP) {
+                "A lâmpada respondeu com um comando inesperado durante a negociação."
+            }
+            require(negotiation.retcode == 0) {
+                "A lâmpada recusou a negociação (código ${negotiation.retcode})."
+            }
+            require(negotiation.payload.size >= 48) {
+                "Resposta de negociação incompleta."
+            }
+
+            val deviceNonce = negotiation.payload.copyOfRange(0, 16)
+            val expectedHmac = Tuya35Protocol.hmacSha256(key, clientNonce)
+            val receivedHmac = negotiation.payload.copyOfRange(16, 48)
+            require(MessageDigest.isEqual(expectedHmac, receivedHmac)) {
+                "A Local Key não foi aceita pela lâmpada."
+            }
+
+            val finish = Tuya35Protocol.hmacSha256(key, deviceNonce)
+            output.write(Tuya35Protocol.encodeFrame(key, sequence++, CMD_SESS_KEY_NEG_FINISH, finish))
+            output.flush()
+            val sessionKey = Tuya35Protocol.deriveSessionKey(key, clientNonce, deviceNonce)
+
+            output.write(
+                Tuya35Protocol.encodeFrame(
+                    sessionKey,
+                    sequence,
+                    CMD_DP_QUERY_NEW,
+                    "{}".toByteArray(Charsets.UTF_8)
+                )
+            )
+            output.flush()
+
+            val response = Tuya35Protocol.readFrame(input, sessionKey)
+            require(response.command == CMD_DP_QUERY_NEW || response.command == CMD_STATUS) {
+                "A lâmpada respondeu com um comando inesperado (${response.command})."
+            }
+            require(response.retcode == 0) {
+                "A leitura de status foi recusada pelo dispositivo (código ${response.retcode})."
+            }
+
+            val jsonBytes = Tuya35Protocol.stripVersionHeader(response.payload)
+            val jsonText = jsonBytes.toString(Charsets.UTF_8).trim()
+            val json = try {
+                JSONObject(jsonText)
+            } catch (_: Exception) {
+                throw IllegalStateException("A resposta da lâmpada não contém JSON Tuya válido.")
+            }
+            val dps = json.optJSONObject("dps")
+                ?: json.optJSONObject("data")?.optJSONObject("dps")
+            require(dps != null) {
+                "Resposta recebida, mas sem datapoints reconhecíveis. O firmware pode usar outro formato."
+            }
+
             "Conectado • status recebido\n" + dps.toString(2)
         }
     }
 
-    private data class Message(val cmd: Int, val payload: ByteArray)
-    private fun frame(k: ByteArray, seq: Int, cmd: Int, payload: ByteArray): ByteArray {
-        val body = if (cmd in setOf(3,4,5,0x10,9)) payload else "3.5".toByteArray() + ByteArray(12) + payload
-        val iv = ByteArray(12).also { SecureRandom().nextBytes(it) }
-        val length = 12 + body.size + 16
-        val header = ByteBuffer.allocate(18).putInt(0x6699).putShort(0).putInt(seq).putInt(cmd).putInt(length).array()
-        return header + encrypt(k,iv,body,header.copyOfRange(4,18)) + ByteBuffer.allocate(4).putInt(0x9966).array()
+    private companion object {
+        const val PORT = 6668
+        const val CONNECT_TIMEOUT_MS = 4_000
+        const val READ_TIMEOUT_MS = 5_000
+        const val CMD_SESS_KEY_NEG_START = 0x03
+        const val CMD_SESS_KEY_NEG_RESP = 0x04
+        const val CMD_SESS_KEY_NEG_FINISH = 0x05
+        const val CMD_STATUS = 0x08
+        const val CMD_DP_QUERY_NEW = 0x10
     }
-    private fun readFrame(input: java.io.InputStream, k: ByteArray): Message {
-        val header = readFully(input,18)
-        val h = ByteBuffer.wrap(header); require(h.int == 0x6699); h.short
-        val seq=h.int; val cmd=h.int; val len=h.int
-        require(len in 28..65536) { "Frame Tuya inválido" }
-        val body=readFully(input,len); val suffix=ByteBuffer.wrap(readFully(input,4)).int
-        require(suffix==0x9966) { "Fim de frame inválido" }
-        val plain=decrypt(k,body.copyOfRange(0,12),body.copyOfRange(12,body.size),header.copyOfRange(4,18))
-        val payload=if(plain.size>=4) plain.copyOfRange(4,plain.size) else plain
-        return Message(cmd,payload)
+}
+
+internal object Tuya35Protocol {
+    private const val PREFIX = 0x00006699
+    private const val SUFFIX = 0x00009966
+    private const val HEADER_SIZE = 18
+    private const val FOOTER_SIZE = 4
+    private const val IV_SIZE = 12
+    private const val TAG_SIZE = 16
+    private const val MAX_FRAME_LENGTH = 65_536
+
+    private val versionHeader = "3.5".toByteArray(Charsets.US_ASCII) + ByteArray(12)
+    private val noVersionHeaderCommands = setOf(
+        0x03, 0x04, 0x05, 0x09, 0x0A, 0x10, 0x12, 0x40
+    )
+
+    internal data class Frame(
+        val sequence: Long,
+        val command: Int,
+        val retcode: Int?,
+        val payload: ByteArray
+    )
+
+    internal fun encodeFrame(
+        key: ByteArray,
+        sequence: Long,
+        command: Int,
+        payload: ByteArray,
+        retcode: Int? = null,
+        iv: ByteArray = ByteArray(IV_SIZE).also { SecureRandom().nextBytes(it) }
+    ): ByteArray {
+        require(key.size == 16) { "Tuya AES key must be 16 bytes." }
+        require(sequence in 0..0xFFFF_FFFFL) { "Tuya sequence is out of range." }
+        require(iv.size == IV_SIZE) { "Tuya 3.5 IV must be 12 bytes." }
+
+        val withVersionHeader = if (command in noVersionHeaderCommands) {
+            payload
+        } else {
+            versionHeader + payload
+        }
+        val plaintext = if (retcode == null) {
+            withVersionHeader
+        } else {
+            ByteBuffer.allocate(4 + withVersionHeader.size)
+                .order(ByteOrder.BIG_ENDIAN)
+                .putInt(retcode)
+                .put(withVersionHeader)
+                .array()
+        }
+
+        val encryptedLength = IV_SIZE + plaintext.size + TAG_SIZE
+        val header = ByteBuffer.allocate(HEADER_SIZE)
+            .order(ByteOrder.BIG_ENDIAN)
+            .putInt(PREFIX)
+            .putShort(0)
+            .putInt(sequence.toInt())
+            .putInt(command)
+            .putInt(encryptedLength)
+            .array()
+
+        val ciphertextAndTag = encryptGcm(key, iv, plaintext, header.copyOfRange(4, HEADER_SIZE))
+        return header + iv + ciphertextAndTag +
+            ByteBuffer.allocate(FOOTER_SIZE).order(ByteOrder.BIG_ENDIAN).putInt(SUFFIX).array()
     }
-    private fun readFully(input: java.io.InputStream,n:Int):ByteArray {
-        val out=ByteArray(n); var offset=0
-        while(offset<n) { val got=input.read(out,offset,n-offset); if(got<0) error("Conexão fechada"); offset+=got }
-        return out
+
+    internal fun readFrame(input: InputStream, key: ByteArray): Frame {
+        val header = readExactly(input, HEADER_SIZE)
+        val buffer = ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN)
+        require(buffer.int == PREFIX) { "Cabeçalho Tuya 3.5 inválido." }
+        buffer.short
+        val length = buffer.getInt(14)
+        require(length in (IV_SIZE + TAG_SIZE)..MAX_FRAME_LENGTH) {
+            "Comprimento de frame Tuya inválido."
+        }
+        val rest = readExactly(input, length + FOOTER_SIZE)
+        return decodeFrame(header + rest, key, hasRetcode = true)
     }
-    private fun stripV35(p:ByteArray)=if(p.size>=15 && p.copyOfRange(0,3).contentEquals("3.5".toByteArray())) p.copyOfRange(15,p.size) else p
-    private fun xor(a:ByteArray,b:ByteArray)=ByteArray(16){(a[it].toInt() xor b[it].toInt()).toByte()}
-    private fun hmac(k:ByteArray,data:ByteArray)=Mac.getInstance("HmacSHA256").run{init(SecretKeySpec(k,"HmacSHA256"));doFinal(data)}
-    private fun encrypt(k:ByteArray,iv:ByteArray,data:ByteArray,aad:ByteArray?):ByteArray {
-        val c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE,SecretKeySpec(k,"AES"),GCMParameterSpec(128,iv)); if(aad!=null)c.updateAAD(aad); return iv+c.doFinal(data)
+
+    internal fun decodeFrame(frame: ByteArray, key: ByteArray, hasRetcode: Boolean): Frame {
+        require(key.size == 16) { "Tuya AES key must be 16 bytes." }
+        require(frame.size >= HEADER_SIZE + IV_SIZE + TAG_SIZE + FOOTER_SIZE) {
+            "Frame Tuya incompleto."
+        }
+
+        val header = frame.copyOfRange(0, HEADER_SIZE)
+        val buffer = ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN)
+        require(buffer.int == PREFIX) { "Cabeçalho Tuya 3.5 inválido." }
+        buffer.short
+        val sequence = buffer.int.toLong() and 0xFFFF_FFFFL
+        val command = buffer.int
+        val length = buffer.int
+        require(length in (IV_SIZE + TAG_SIZE)..MAX_FRAME_LENGTH) {
+            "Comprimento de frame Tuya inválido."
+        }
+        require(frame.size == HEADER_SIZE + length + FOOTER_SIZE) {
+            "Tamanho declarado do frame Tuya não corresponde aos bytes recebidos."
+        }
+        val footer = ByteBuffer.wrap(frame, HEADER_SIZE + length, FOOTER_SIZE)
+            .order(ByteOrder.BIG_ENDIAN).int
+        require(footer == SUFFIX) { "Final do frame Tuya inválido." }
+
+        val iv = frame.copyOfRange(HEADER_SIZE, HEADER_SIZE + IV_SIZE)
+        val ciphertextAndTag = frame.copyOfRange(HEADER_SIZE + IV_SIZE, HEADER_SIZE + length)
+        val plaintext = decryptGcm(key, iv, ciphertextAndTag, header.copyOfRange(4, HEADER_SIZE))
+
+        val retcode: Int?
+        val payload: ByteArray
+        if (hasRetcode) {
+            require(plaintext.size >= 4) { "Frame Tuya sem código de retorno." }
+            retcode = ByteBuffer.wrap(plaintext, 0, 4).order(ByteOrder.BIG_ENDIAN).int
+            payload = plaintext.copyOfRange(4, plaintext.size)
+        } else {
+            retcode = null
+            payload = plaintext
+        }
+        return Frame(sequence, command, retcode, payload)
     }
-    private fun decrypt(k:ByteArray,iv:ByteArray,data:ByteArray,aad:ByteArray?):ByteArray {
-        val c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.DECRYPT_MODE,SecretKeySpec(k,"AES"),GCMParameterSpec(128,iv)); if(aad!=null)c.updateAAD(aad); return c.doFinal(data)
+
+    internal fun deriveSessionKey(key: ByteArray, clientNonce: ByteArray, deviceNonce: ByteArray): ByteArray {
+        require(key.size == 16 && clientNonce.size == 16 && deviceNonce.size == 16) {
+            "Parâmetros inválidos para derivação da sessão Tuya."
+        }
+        val mixed = ByteArray(16) {
+            (clientNonce[it].toInt() xor deviceNonce[it].toInt()).toByte()
+        }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(
+            Cipher.ENCRYPT_MODE,
+            SecretKeySpec(key, "AES"),
+            GCMParameterSpec(128, clientNonce.copyOfRange(0, IV_SIZE))
+        )
+        // TinyTuya slices bytes [12, 28) from IV || ciphertext || tag: the 16-byte ciphertext.
+        return cipher.doFinal(mixed).copyOfRange(0, 16)
+    }
+
+    internal fun hmacSha256(key: ByteArray, data: ByteArray): ByteArray =
+        Mac.getInstance("HmacSHA256").run {
+            init(SecretKeySpec(key, "HmacSHA256"))
+            doFinal(data)
+        }
+
+    internal fun stripVersionHeader(payload: ByteArray): ByteArray =
+        if (payload.size >= 15 && payload.copyOfRange(0, 3).contentEquals("3.5".toByteArray())) {
+            payload.copyOfRange(15, payload.size)
+        } else {
+            payload
+        }
+
+    internal fun encryptGcm(key: ByteArray, iv: ByteArray, plaintext: ByteArray, aad: ByteArray): ByteArray {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
+        cipher.updateAAD(aad)
+        return cipher.doFinal(plaintext)
+    }
+
+    internal fun decryptGcm(key: ByteArray, iv: ByteArray, ciphertextAndTag: ByteArray, aad: ByteArray): ByteArray {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
+        cipher.updateAAD(aad)
+        return cipher.doFinal(ciphertextAndTag)
+    }
+
+    private fun readExactly(input: InputStream, length: Int): ByteArray {
+        val output = ByteArrayOutputStream(length)
+        val buffer = ByteArray(minOf(4_096, length))
+        var remaining = length
+        while (remaining > 0) {
+            val count = input.read(buffer, 0, minOf(buffer.size, remaining))
+            if (count < 0) throw IllegalStateException("A lâmpada encerrou a conexão.")
+            if (count == 0) continue
+            output.write(buffer, 0, count)
+            remaining -= count
+        }
+        return output.toByteArray()
     }
 }
