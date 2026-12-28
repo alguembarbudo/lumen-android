@@ -4,9 +4,11 @@
 
 O pareamento inicial Tuya Wi-Fi + BLE não é o protocolo LAN TCP/6668 descrito em `TUYA_35_PROTOCOL.md`. O fluxo BLE tem frames e criptografia próprios. Lumen mantém o codec BLE separado do cliente LAN para evitar misturar as duas sessões.
 
-## Formato observado
+## Serviço GATT e formato observado
 
-Pesquisa de implementação em [Tuya Cloudless](https://github.com/11z4t/tuya-cloudless), projeto comunitário MIT. O código Lumen é uma implementação Kotlin independente dos formatos abaixo.
+A documentação oficial Tuya confirma que o serviço proprietário BLE usa UUID FD50 e caracteriza a comunicação como central/peripheral com canais seguros; o guia de portabilidade lista as características de escrita sem resposta e notificação usadas pelo scanner. Isso confirma o identificador de serviço, não o fluxo Wi-Fi + URL de ativação descrito abaixo. Fontes oficiais: [Device Pairing](https://developer.tuya.com/en/docs/iot-device-dev/bluetooth_software_map_bt_bonding?id=Kcmeabmo402en) e [Porting Guide — BLE services](https://developer.tuya.com/en/docs/iot-device-dev/Porting-Guide-BLE?id=Kam0xjtz4n6e0).
+
+O formato de provisionamento Wi-Fi abaixo foi observado na implementação comunitária [Tuya Cloudless](https://github.com/11z4t/tuya-cloudless), projeto MIT. Trata-se de uma variante para dispositivos combo Tuya Wi-Fi + BLE e não deve ser presumida para todo dispositivo que anuncia FD50. O código Lumen é uma implementação Kotlin independente.
 
 - Serviço GATT de provisionamento: `0000fd50-0000-1000-8000-00805f9b34fb`.
 - Escrita: `00000001-0000-1001-8001-00805f9b07d0`.
