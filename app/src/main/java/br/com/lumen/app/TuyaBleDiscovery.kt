@@ -25,7 +25,8 @@ class TuyaBleScanHandle internal constructor(
 }
 
 /**
- * Passive-only discovery for the Tuya BLE Wi-Fi provisioning service.
+ * Passive-only discovery for Tuya's FD50 BLE service. Finding this service
+ * does not, by itself, prove that a device supports Wi-Fi provisioning.
  *
  * This scanner does not connect, pair, or transmit Wi-Fi credentials. A match
  * only proves that an advertisement exposes the expected service UUID; it
