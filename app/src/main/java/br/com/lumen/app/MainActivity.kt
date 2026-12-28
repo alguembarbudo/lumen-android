@@ -1,6 +1,9 @@
 package br.com.lumen.app
 
 import android.Manifest
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -41,7 +44,7 @@ private fun LumenScreen() {
 
     var bleDevices by remember { mutableStateOf(emptyList<TuyaBleDevice>()) }
     var bleStatus by remember {
-        mutableStateOf("Busca passiva: procura o serviço BLE Tuya sem conectar nem enviar dados.")
+        mutableStateOf("A busca vai procurar o serviço BLE FD50. Primeiro, confirme o Bluetooth e as permissões.")
     }
     var bleScanning by remember { mutableStateOf(false) }
     var scanHandle by remember { mutableStateOf<TuyaBleScanHandle?>(null) }
@@ -61,7 +64,7 @@ private fun LumenScreen() {
         if (bleScanning) return
         bleDevices = emptyList()
         bleScanning = true
-        bleStatus = "Procurando dispositivos Tuya BLE por 10 segundos…"
+        bleStatus = "Bluetooth ativo. Procurando anúncios BLE por 10 segundos…"
         scanHandle = try {
             TuyaBleDiscovery.start(
                 context = context,
@@ -72,9 +75,9 @@ private fun LumenScreen() {
                     bleScanning = false
                     scanHandle = null
                     bleStatus = if (found.isEmpty()) {
-                        "Nenhum dispositivo anunciou o serviço Tuya FD50 durante a busca."
+                        "Busca concluída: nenhum anúncio com o serviço Tuya FD50 foi encontrado. A lâmpada pode não estar anunciando BLE neste estado."
                     } else {
-                        "Encontrado(s) ${found.size} dispositivo(s) anunciando FD50. Ainda falta validar GATT e a variante de firmware."
+                        "Busca concluída: ${found.size} dispositivo(s) anunciaram FD50. Isso ainda não confirma suporte ao provisionamento."
                     }
                 },
                 onError = { message ->
@@ -90,16 +93,73 @@ private fun LumenScreen() {
         }
     }
 
+    val bluetoothEnableLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
+        val enabled = try {
+            adapter?.isEnabled == true
+        } catch (_: SecurityException) {
+            false
+        }
+
+        if (enabled) {
+            startBleScan()
+        } else {
+            bleStatus = "O Bluetooth continuou desligado. Ative-o nas configurações do Android e tente novamente."
+        }
+    }
+
     val blePermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
         val allGranted = requiredBlePermissions.all { permission ->
             context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
         }
-        if (allGranted) {
-            startBleScan()
+        if (!allGranted) {
+            bleStatus = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                "Permissão de dispositivos próximos negada. Autorize Bluetooth para o Lumen nas configurações do Android."
+            } else {
+                "Permissão de localização necessária para busca BLE negada."
+            }
+            return@rememberLauncherForActivityResult
+        }
+
+        val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
+        if (adapter == null) {
+            bleStatus = "Este aparelho não disponibiliza Bluetooth."
+        } else if (!adapter.isEnabled) {
+            bleStatus = "O Android vai pedir autorização para ligar o Bluetooth."
+            bluetoothEnableLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
         } else {
-            bleStatus = "Permissão Bluetooth negada. A busca não foi iniciada."
+            startBleScan()
+        }
+    }
+
+    fun prepareBleScan() {
+        val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
+        if (adapter == null) {
+            bleStatus = "Este aparelho não disponibiliza Bluetooth."
+            return
+        }
+
+        val missing = requiredBlePermissions.filter { permission ->
+            context.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) {
+            blePermissionLauncher.launch(missing.toTypedArray())
+        } else {
+            val enabled = try {
+                adapter.isEnabled
+            } catch (_: SecurityException) {
+                false
+            }
+            if (!enabled) {
+                bleStatus = "O Android vai pedir autorização para ligar o Bluetooth."
+                bluetoothEnableLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+            } else {
+                startBleScan()
+            }
         }
     }
 
@@ -142,21 +202,12 @@ private fun LumenScreen() {
             HorizontalDivider()
             Text("Descoberta do serviço BLE Tuya", style = MaterialTheme.typography.titleMedium)
             Text(
-                "A busca procura anúncios com o serviço Tuya FD50. Isso ainda não comprova suporte ao protocolo Wi-Fi/BLE de provisionamento. É uma detecção passiva: não conecta, não altera a lâmpada e não envia a senha do Wi-Fi.",
+                "A busca procura anúncios com o serviço Tuya FD50. Isso ainda não comprova suporte ao protocolo Wi-Fi/BLE de provisionamento. A busca é passiva: não conecta, não altera a lâmpada e não envia a senha do Wi-Fi.",
                 style = MaterialTheme.typography.bodySmall
             )
             Button(
                 enabled = !bleScanning,
-                onClick = {
-                    val missing = requiredBlePermissions.filter { permission ->
-                        context.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED
-                    }
-                    if (missing.isEmpty()) {
-                        startBleScan()
-                    } else {
-                        blePermissionLauncher.launch(missing.toTypedArray())
-                    }
-                },
+                onClick = { prepareBleScan() },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(if (bleScanning) "Procurando…" else "Procurar serviço Tuya FD50 (10 s)")
