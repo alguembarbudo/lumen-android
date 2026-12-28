@@ -7,7 +7,7 @@ App Android minimalista para controlar lâmpadas Wi-Fi RGB compatíveis com Tuya
 - Projeto Kotlin + Jetpack Compose, Android SDK 35 / JDK 17.
 - Cliente experimental Tuya LAN 3.5: handshake, consulta de status e validação de frames AES-GCM.
 - Teste de integração TCP loopback com um dispositivo Tuya 3.5 simulado.
-- Descoberta BLE passiva do serviço Tuya de provisionamento; não conecta nem envia credenciais.
+- Descoberta BLE passiva do serviço Tuya FD50, com solicitação do Android para ligar o Bluetooth e concessão de permissões antes de iniciar o scan; não conecta nem envia credenciais.
 - Codec BLE v4 separado para frame, CRC, fragmentação, handshake e cifragem de payload sintético, coberto por testes JVM. Ainda não há conexão GATT nem envio de dados.
 - Perfil do dispositivo salvo localmente, cifrado com AES-GCM e chave mantida pelo Android Keystore.
 - Testes JVM para criptografia, derivação de sessão, framing, integridade e comunicação simulada.
