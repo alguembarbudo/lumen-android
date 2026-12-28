@@ -70,3 +70,11 @@ Executar testes CI, revisar qualquer falha de compilação/testes e só então p
 - A documentação oficial confirma a família do serviço/transportes GATT, mas não confirma o payload específico de Wi-Fi + URL de ativação implementado pelo projeto comunitário Tuya Cloudless.
 - Ajustada a UI para falar em “descoberta FD50”, não em “compatibilidade de provisionamento”.
 - O scanner continua passivo; só anúncios do FD50 são considerados na versão atual. A presença do serviço não é prova de pareamento offline.
+
+## 2026-12-28 — CI da versão com codec BLE
+
+- CI #62 (head `19d6fdb`): testes JVM, build debug e upload do APK concluídos com sucesso. Inclui o codec BLE v4 e testes sintéticos.
+- CI #65 (head `d544923`): testes JVM, build debug e upload do APK concluídos com sucesso; artefato `lumen-debug-apk` gerado.
+- Artefato #65: [Actions run 52269338163](https://github.com/alguembarbudo/lumen-android/actions/runs/52269338163), retenção até 11/01/2027.
+- CI #72 valida a revisão de textos/documentação que explicita que FD50 detectado não garante compatibilidade com provisionamento Wi-Fi/BLE.
+- Nenhum teste foi executado na lâmpada física.
