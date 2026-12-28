@@ -1,8 +1,13 @@
 package br.com.lumen.app
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -33,6 +38,74 @@ private fun LumenScreen() {
     var status by remember { mutableStateOf("Configure a lâmpada para consultar o status pela rede local.") }
     var busy by remember { mutableStateOf(false) }
     var hasSavedProfile by remember { mutableStateOf(false) }
+
+    var bleDevices by remember { mutableStateOf(emptyList<TuyaBleDevice>()) }
+    var bleStatus by remember {
+        mutableStateOf("Busca passiva: procura o serviço BLE Tuya sem conectar nem enviar dados.")
+    }
+    var bleScanning by remember { mutableStateOf(false) }
+    var scanHandle by remember { mutableStateOf<TuyaBleScanHandle?>(null) }
+
+    val requiredBlePermissions = remember {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            arrayOf(
+                Manifest.permission.BLUETOOTH_SCAN,
+                Manifest.permission.BLUETOOTH_CONNECT
+            )
+        } else {
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+    }
+
+    fun startBleScan() {
+        if (bleScanning) return
+        bleDevices = emptyList()
+        bleScanning = true
+        bleStatus = "Procurando dispositivos Tuya BLE por 10 segundos…"
+        scanHandle = try {
+            TuyaBleDiscovery.start(
+                context = context,
+                durationMillis = 10_000,
+                onDevicesUpdated = { found -> bleDevices = found },
+                onCompleted = { found ->
+                    bleDevices = found
+                    bleScanning = false
+                    scanHandle = null
+                    bleStatus = if (found.isEmpty()) {
+                        "Nenhum dispositivo anunciou o serviço Tuya BLE esperado (FD50)."
+                    } else {
+                        "Encontrado(s) ${found.size} dispositivo(s) com anúncio Tuya BLE. Ainda falta validar o protocolo."
+                    }
+                },
+                onError = { message ->
+                    bleScanning = false
+                    scanHandle = null
+                    bleStatus = message
+                }
+            )
+        } catch (error: Exception) {
+            bleScanning = false
+            bleStatus = error.message ?: "Não foi possível iniciar a busca BLE."
+            null
+        }
+    }
+
+    val blePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        val allGranted = requiredBlePermissions.all { permission ->
+            context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+        }
+        if (allGranted) {
+            startBleScan()
+        } else {
+            bleStatus = "Permissão Bluetooth negada. A busca não foi iniciada."
+        }
+    }
+
+    DisposableEffect(scanHandle) {
+        onDispose { scanHandle?.stop() }
+    }
 
     LaunchedEffect(store) {
         try {
@@ -66,6 +139,38 @@ private fun LumenScreen() {
                 style = MaterialTheme.typography.bodyMedium
             )
 
+            HorizontalDivider()
+            Text("Descoberta BLE experimental", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Primeiro verificamos se a lâmpada anuncia o serviço BLE de provisionamento Tuya. Esta busca é passiva: não conecta, não altera a lâmpada e não envia a senha do Wi-Fi.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Button(
+                enabled = !bleScanning,
+                onClick = {
+                    val missing = requiredBlePermissions.filter { permission ->
+                        context.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED
+                    }
+                    if (missing.isEmpty()) {
+                        startBleScan()
+                    } else {
+                        blePermissionLauncher.launch(missing.toTypedArray())
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (bleScanning) "Procurando…" else "Procurar lâmpadas Tuya BLE (10 s)")
+            }
+            Text(bleStatus, style = MaterialTheme.typography.bodyMedium)
+            bleDevices.forEach { device ->
+                Text(
+                    "${device.name ?: "Dispositivo Tuya BLE"} • RSSI ${device.rssi} dBm",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
+            HorizontalDivider()
+            Text("Controle local por Wi-Fi", style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(
                 value = ip,
                 onValueChange = { ip = it },
@@ -157,7 +262,7 @@ private fun LumenScreen() {
                 style = MaterialTheme.typography.labelLarge
             )
             Text(
-                "Pareamento independente do Elgin Smart (EZ/BLE/AP) ainda está em pesquisa. Esta versão exige uma lâmpada já conectada ao Wi-Fi e uma Local Key válida.",
+                "Provisionamento completo BLE/EZ/AP ainda não está habilitado. A detecção BLE não configura nem reseta a lâmpada.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error
             )
