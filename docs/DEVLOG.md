@@ -100,3 +100,12 @@ Executar testes CI, revisar qualquer falha de compilação/testes e só então p
 ### Pendência
 - A nova build precisa passar no CI.
 - Ainda não há leitura de anúncios nem teste GATT realizado com a lâmpada física.
+
+## 2026-12-28 — Test físico: scan BLE completou, FD50 ausente
+
+- O usuário enviou captura mostrando “Busca concluída: nenhum anúncio com o serviço Tuya FD50 foi encontrado”. Agora há evidência de scan concluído, diferente do teste anterior em que Bluetooth estava desligado.
+- Pesquisa pública: a Elgin orienta Smart Color via Wi-Fi 2,4 GHz e cita fluxo “Fonte de Luz BLE+WiFi” no Smart Life, com Bluetooth ativo e lâmpada em modo piscante. Isso sugere onboarding BLE+Wi-Fi, mas não prova que a lâmpada anuncie exatamente o serviço FD50 ou que aceite a implementação comunitária de provisionamento.
+- Referências: Elgin Smart Color / suporte de pareamento https://www.reclameaqui.com.br/elgin/lampada-elgin-smart-color-nao-conecta_bzmWV6fIQmlFIdwm/ ; página de produto https://www.elgin.com.br/lampada-smart-led-a60-10w-compativel-com-alexa-e-google-home-bivolt/p ; Tuya FD50 pairing https://developer.tuya.com/en/docs/iot-device-dev/bluetooth_software_map_bt_bonding?id=Kcmeabmo402en .
+- Alterado scanner para capturar anúncios BLE em geral, sem filtro UUID no startScan; registra evidências separadas: FD50 em UUIDs ou service data, Tuya Company ID 0x07D0 em manufacturer data, nome, RSSI e UUIDs anunciados.
+- UI agora lista dispositivos BLE genéricos e destaca FD50/Tuya, permitindo observar se a lâmpada usa outra variante ou anúncio.
+- Scan passivo de 15 s; não conecta nem envia SSID/senha. O novo código ainda aguarda CI.
