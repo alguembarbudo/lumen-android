@@ -12,7 +12,7 @@ A segurança do Keystore protege a chave de wrapping em repouso. Isso não torna
 
 O controle Tuya descrito aqui usa TCP na LAN (porta 6668). A permissão Android `INTERNET` é necessária para sockets; não há login Elgin/Tuya no caminho de controle local depois que o IP, Device ID e Local Key são conhecidos.
 
-O app atualmente usa `targetSdk 35`. A documentação oficial do Android registra que o acesso à LAN passa a exigir a permissão runtime `ACCESS_LOCAL_NETWORK` para apps que miram API 37 (Android 17). Antes de elevar o target SDK para 37, Lumen deve declarar e solicitar essa permissão e lidar com negação/revogação. Apps com target SDK 36 estão sujeitos à fase de ativação descrita pelo Android 16; a migração não deve ser improvisada no último momento.
+O app atualmente usa `targetSdk 35`, portanto o acesso à LAN é concedido implicitamente pela permissão `INTERNET`. A regra final atual do Android é: a partir do Android 17, ela é aplicada a apps que miram API 37 ou superior; a permissão de execução será `ACCESS_LOCAL_NETWORK`. A configuração temporária de ativação no Android 16 foi descontinuada. Antes de elevar o target SDK para 37, Lumen deve declarar e solicitar essa permissão e lidar com negação/revogação. Não declarar nem pedir `ACCESS_LOCAL_NETWORK` enquanto o app mirar SDK 36 ou anterior.
 
 Referência: [Android Developers — Permissão de rede local](https://developer.android.com/privacy-and-security/local-network-permission).
 
