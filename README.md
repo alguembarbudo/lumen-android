@@ -1,23 +1,48 @@
 # Lumen Android
 
-App Android minimalista, em português, para controlar lâmpadas Wi-Fi RGB compatíveis com Tuya/Elgin Smart Color. Sem anúncios, conta obrigatória, bloatware ou nuvem no controle cotidiano.
+App Android minimalista para controlar lâmpadas Wi-Fi RGB compatíveis com Tuya/Elgin. O objetivo é operar pela rede local, sem anúncios, conta obrigatória ou dependência de nuvem para comandos cotidianos.
 
-## Estado atual
-- MVP de controle LAN Tuya 3.5 para dispositivos já provisionados.
-- Configuração exige IP, Device ID e Local Key conhecidos.
-- Liga/desliga, brilho, RGB e branco dependem dos datapoints suportados pelo firmware.
-- Provisionamento EZ/BLE/AP ainda não implementado; pareamento inicial independente do Elgin Smart é objetivo da próxima fase.
-- Compatibilidade com lâmpada Elgin real ainda precisa de validação física.
+## Estado atual — 0.2.0 (em desenvolvimento)
+
+- Projeto Kotlin + Jetpack Compose, Android SDK 35 / JDK 17.
+- Cliente experimental Tuya LAN 3.5: handshake, consulta de status e validação de frames AES-GCM.
+- Perfil do dispositivo salvo localmente, cifrado com AES-GCM e chave mantida pelo Android Keystore.
+- Testes JVM para vetor AES-GCM, derivação da chave de sessão, framing, tag adulterada e leitura TCP fragmentada.
+- CI executa testes JVM e compila o APK debug.
+- Ainda não há comandos de ligar/desligar, brilho, RGB ou temperatura: os datapoints reais do firmware precisam ser identificados antes de habilitar controles.
+- Provisionamento EZ/BLE/AP sem Elgin Smart ainda não implementado.
+- Compatibilidade com a lâmpada Elgin física ainda não validada.
 
 ## Build
-Android Studio, JDK 17 e Android SDK 35. Abra o projeto e execute `:app:assembleDebug`.
 
-## Segurança
-Não versionar Device ID, Local Key, capturas de pareamento ou dados de rede pessoais. Segredos ficam no Android Keystore. O controle LAN não implica acesso remoto fora da rede doméstica.
+Requisitos: Android Studio, JDK 17 e Android SDK 35.
+
+```bash
+gradle --no-daemon :app:testDebugUnitTest
+gradle --no-daemon :app:assembleDebug
+```
+
+## Segurança e privacidade
+
+- O perfil salvo (IP, Device ID e Local Key) é armazenado como ciphertext AES-GCM.
+- A chave de proteção é criada e mantida pelo Android Keystore; não é exportada pelo app.
+- Backup automático do app está desativado.
+- Não coloque credenciais, capturas de pareamento ou informações da rede em Issues, PRs ou commits.
+- O tráfego de controle não precisa de conta Elgin/Tuya nem de nuvem: ele permanece na LAN.
+- O app atualmente mira API 35. Antes de mirar API 37 (Android 17), será necessário implementar a permissão runtime `ACCESS_LOCAL_NETWORK`.
 
 ## Documentação
+
 - [Compatibilidade Elgin / Tuya](docs/ELGIN_COMPATIBILITY.md)
+- [Protocolo Tuya 3.5](docs/TUYA_35_PROTOCOL.md)
+- [Segurança](docs/SECURITY.md)
+- [Dev log](docs/DEVLOG.md)
 - [Avisos de terceiros](THIRD_PARTY_NOTICES.md)
 
+## Limites conhecidos
+
+O protocolo 3.5 e os testes de software ainda não provam que a lâmpada Elgin em mãos usa esse protocolo. Firmware, versão Tuya, Device ID, Local Key, IP e datapoints precisam ser confirmados no teste físico autorizado. A Local Key deve ser obtida por método legítimo e nunca compartilhada publicamente.
+
 ## Licença
+
 MIT.
