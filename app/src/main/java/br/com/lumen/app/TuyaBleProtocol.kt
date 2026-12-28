@@ -204,7 +204,7 @@ internal object TuyaBleProtocol {
 
     internal fun newToken(): String {
         val bytes = ByteArray(16).also { SecureRandom().nextBytes(it) }
-        return bytes.joinToString("") { "%02x".format(it) }
+        return bytes.joinToString("") { "%02x".format(it.toInt() and 0xFF) }
     }
 
     private fun encryptAes128EcbPkcs7(key: ByteArray, plaintext: ByteArray): ByteArray {
