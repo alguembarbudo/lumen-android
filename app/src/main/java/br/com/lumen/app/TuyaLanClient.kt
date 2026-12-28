@@ -22,7 +22,7 @@ import javax.crypto.spec.SecretKeySpec
  * This client deliberately supports status reads only until the target bulb's
  * datapoint schema has been observed and confirmed.
  */
-class TuyaLanClient(private val deviceId: String, localKey: String) {
+class TuyaLanClient(private val deviceId: String, localKey: String, private val port: Int = PORT) {
     private val key = localKey.toByteArray(Charsets.ISO_8859_1)
 
     init {
@@ -37,7 +37,7 @@ class TuyaLanClient(private val deviceId: String, localKey: String) {
 
         Socket().use { socket ->
             socket.tcpNoDelay = true
-            socket.connect(InetSocketAddress(ip.trim(), PORT), CONNECT_TIMEOUT_MS)
+            socket.connect(InetSocketAddress(ip.trim(), port), CONNECT_TIMEOUT_MS)
             socket.soTimeout = READ_TIMEOUT_MS
 
             val input = socket.getInputStream()
@@ -181,7 +181,7 @@ internal object Tuya35Protocol {
             ByteBuffer.allocate(FOOTER_SIZE).order(ByteOrder.BIG_ENDIAN).putInt(SUFFIX).array()
     }
 
-    internal fun readFrame(input: InputStream, key: ByteArray): Frame {
+    internal fun readFrame(input: InputStream, key: ByteArray, hasRetcode: Boolean = true): Frame {
         val header = readExactly(input, HEADER_SIZE)
         val buffer = ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN)
         require(buffer.int == PREFIX) { "Cabeçalho Tuya 3.5 inválido." }
@@ -191,7 +191,7 @@ internal object Tuya35Protocol {
             "Comprimento de frame Tuya inválido."
         }
         val rest = readExactly(input, length + FOOTER_SIZE)
-        return decodeFrame(header + rest, key, hasRetcode = true)
+        return decodeFrame(header + rest, key, hasRetcode = hasRetcode)
     }
 
     internal fun decodeFrame(frame: ByteArray, key: ByteArray, hasRetcode: Boolean): Frame {
